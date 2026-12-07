@@ -338,25 +338,9 @@ function isIndoorLike(sp) {
   return k === '수족관' || /박물관|미술관|기념관|과학관|museum|aquarium/i.test(sp.name ?? '');
 }
 
-async function nextDayDistrict(content, days) {
-  // 하루 더: 트레쥴 days+1 코스에서 새로 붙는 날의 권역 1문장 (조회 실패·부족 시 생략)
-  try {
-    const { fetchCourseBriefWithRetry } = await import('../agents/tradule_source.js');
-    const brief = await fetchCourseBriefWithRetry(content.trip_data.region, days + 1);
-    const spots = Array.isArray(brief?.spots) ? brief.spots : [];
-    if (!spots.length) return null;
-    const byDay = groupByDay(spots);
-    const maxDay = Math.max(...byDay.keys());
-    if (maxDay <= days) return null;
-    const list = byDay.get(maxDay);
-    const have = new Set(content.trip_data.spots.map((x) => x.name));
-        const fresh = list.filter((sp) => !have.has(sp.name) && isSightKind(sp));
-    if (!fresh.length) return null; // 3일 코스에 이미 있던 장소만이면 "추가되는 권역"이라고 쓰지 않는다
-    return districtOf({ spots, days: maxDay, dayTotals: brief.dayTotals, distanceSource: brief.distanceSource }, maxDay, fresh, content.trip_data.region);
-  } catch (err) {
-    logger.warn(`[groundedCourse] 하루 더 코스 조회 실패 → 생략: ${err.message}`);
-    return null;
-  }
+async function nextDayDistrict() {
+  // D-176: days+1 코스를 부르면 표 밖 일수로 트레쥴이 즉석 생성을 하며 구글 무료 한도를 쓴다 — 호출하지 않는다("하루 더 있다면" 항목 생략).
+  return null;
 }
 
 // ── 메인 ──────────────────────────────────────────────────────────────────
@@ -543,7 +527,8 @@ export async function buildGroundedCourse(content, keyword) {
   if (boat) checks.push('섬으로 가는 배편은 운항 시간이 다를 수 있으니 현지에서 확인하세요.');
   if (facDays.length) checks.push(`${facDays.map((d) => `${d}일차`).join('·')}는 한 시설에서 하루를 보내므로 입장 방식과 운영 시간을 공식 안내에서 미리 확인하세요.`);
   checks.push('각 장소의 영업시간과 휴무일은 방문 전에 공식 안내에서 한 번 더 확인하세요.');
-  sections.push({ level: 2, heading: '떠나기 전 체크리스트', id: 'checklist', body: checks.join('\n'), html: `<ul style="margin:0 0 14px;padding-left:20px;line-height:1.9">${checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>{{CHECKLIST_EXTRA}}`, generated: 'code' });
+  // D-176: 준비물(쿠팡)을 체크 항목 위로 — 마무리 위 트레쥴 버튼과 붙지 않게 체크 항목을 사이에 둔다
+  sections.push({ level: 2, heading: '떠나기 전 체크리스트', id: 'checklist', body: checks.join('\n'), html: `{{CHECKLIST_EXTRA}}<ul style="margin:0 0 14px;padding-left:20px;line-height:1.9">${checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`, generated: 'code' });
 
   // ── 마무리 + 출처
   const closing = `${keyword} 코스는 ${tripData.spots.length}곳을 ${days.length}일에 나눠 담았습니다. 시간표는 권장 예시이니 하루의 컨디션에 맞춰 조절하세요.`;

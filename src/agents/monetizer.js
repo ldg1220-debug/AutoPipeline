@@ -16,6 +16,7 @@ import { buildLeadSentence } from '../utils/courseTitle.js';
 import { loadTaggedCoupangEntries, deriveTravelTags, pickTravelCoupang, placeTravelCoupang, coupangLineHtml, recordRecentCoupang, MAX_COUPANG_PER_POST, MAX_TOTAL_AFFILIATE_PER_POST } from '../utils/coupangTravel.js';
 import { APPROVED_AFFILIATE_BRANDS, MAX_AFFILIATE_LINKS_PER_POST } from '../data/affiliateBrands.js';
 import { traduleHeaders } from '../utils/traduleHttp.js';
+import { traduleLink, courseForKeyword } from '../utils/traduleCourses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -850,6 +851,7 @@ function renderSections(sections, affiliateMap, bodyImages = [], seoKeywords = [
 
       return (
         // ① 섹션 헤더: 번호 뱃지 + 카테고리 색상
+        (s.id === 'closing' ? (extras.bottomCtaHtml ?? '') : '') + // D-176: 마무리 바로 위 트레쥴 버튼
         // D-172: 근거 템플릿 중간 광고는 2일차 이상 코스에서 가운데 일차 앞에 1회
         (s.html && s.day && (tripData?.days ?? 1) >= 2 && s.day === Math.floor((tripData?.days ?? 1) / 2) + 1 ? (extras.adBetweenDays ?? '') : '') +
         `<div class="section-hdr" style="--cat-color:${catColor}">\n` +
@@ -985,10 +987,18 @@ async function monetizeBlogDraft(content) {
 
   // ① 섹션 HTML (키워드 하이라이트 + 섹션 헤더 + 섹션별 이미지)
   // D-137: 트레쥴 코스 페이지 CTA(200 확인된 경우만) + 장소 단위 제휴 링크(승인 브랜드 설정 시에만).
-  const traduleCourseUrl = await buildTraduleCoursePageUrl(content.trip_data, blog_draft.slug);
-  const traduleCtaLine = traduleCourseUrl
-    ? `<div class="tradule-cta"><a href="${traduleCourseUrl}" target="_blank" rel="noopener">이 코스를 지도에서 일자별로 보고 내 일정으로 저장하기 → 트레쥴</a><br><span style="font-size:13px;color:#64748b">평점·사진은 트레쥴에서 장소를 누르면 볼 수 있어요.</span></div>`
-    : '';
+  // D-176: 트레쥴 링크는 코스 표(config/tradule_courses.json)로만 만든다 — 표에 있는 지역은 표의 일수 코스 페이지, 그 밖은 /course/all.
+  // 트레쥴 페이지를 미리 열어 확인하지 않는다(표 밖 주소를 열면 트레쥴이 즉석 생성을 한다). utm_campaign 은 글 슬러그(발행 전이라 글 번호를 모름).
+  const isTravelPost = content.category === 'travel' || Boolean(content.trip_data?.spots?.length) || content.tradule_link_all;
+  const linkRegion = content.trip_data?.region ?? courseForKeyword(keyword)?.region ?? null;
+  const tlink = isTravelPost ? traduleLink(linkRegion, blog_draft.slug || keyword) : null;
+  const traduleCourseUrl = tlink?.url ?? null;
+  const courseName = tlink && !tlink.isAll ? `${tlink.course.region} ${tlink.course.label}` : null;
+  const btnStyle = 'display:block;margin:0 0 22px;padding:14px 16px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;text-decoration:none;line-height:1.5';
+  const topTraduleBtn = tlink ? `<a class="tradule-btn" href="${traduleCourseUrl}" target="_blank" rel="noopener" style="${btnStyle}">📍 ${courseName ? `이 글의 동선을 지도로 보기 → 트레쥴 ${courseName} 코스` : '여행 코스를 지도로 보기 → 트레쥴 코스 모음'}</a>` : '';
+  const midTraduleLink = tlink ? `<p style="margin:0 0 18px;font-size:14px"><a href="${traduleCourseUrl}" target="_blank" rel="noopener">${courseName ? `트레쥴에서 ${courseName} 코스를 지도로 보기` : '트레쥴에서 다른 여행 코스 보기'}</a></p>` : '';
+  const bottomTraduleBtn = tlink ? `<a class="tradule-btn" href="${traduleCourseUrl}" target="_blank" rel="noopener" style="${btnStyle.replace('margin:0 0 22px', 'margin:24px 0 22px')}">${courseName ? '트레쥴에서 이 코스를 내 일정으로 담아 날짜만 바꿔 쓰세요' : '트레쥴에서 코스를 골라 내 일정으로 담아 보세요'}</a>` : '';
+  const traduleCtaLine = midTraduleLink;
   const placeAff = buildPlaceAffiliateLinks(content.trip_data, blog_draft.slug);
   // D-144(AU18291): 여행 글 쿠팡 — 코스 태그와 맞는 준비물만(최대 2개, 전체 제휴 5개 이내). 태그 항목이 없으면 아무것도 안 붙는다.
   const coupangPrep = { count: 0, ids: [], restHtml: '' };
@@ -1015,18 +1025,14 @@ async function monetizeBlogDraft(content) {
       }
     }
   }
-  // D-168: "하루 더 있다면" 링크 — days+1 코스 페이지가 200일 때만(buildTraduleCoursePageUrl이 확인)
-  let nextDayLinkHtml = '';
-  if (blog_draft.grounded && blog_draft.next_days) {
-    const nextUrl = await buildTraduleCoursePageUrl({ ...content.trip_data, days: blog_draft.next_days }, blog_draft.slug);
-    if (nextUrl) nextDayLinkHtml = `<a href="${nextUrl}" target="_blank" rel="noopener">트레쥴에서 ${blog_draft.next_days}일 코스 보기</a>`;
-  }
+  const nextDayLinkHtml = ''; // D-176: days+1 코스 링크는 만들지 않는다(표 밖 일수)
   const sectionsHtml = renderSections(blog_draft.sections, affiliateMap, bodyImages, seoKeywords, catColor, content.trip_data,
     blog_draft.grounded
       ? {
         // D-172: 광고는 시간표 아래 · 일차 사이 · FAQ 앞 3곳, 제휴(준비물·숙소·eSIM)는 체크리스트 한 곳
         dayAffiliate: placeAff.byDay, ratingAttrHtml: ratingAttributionHtml(content.trip_data), nextDayLinkHtml,
         afterGlanceHtml: traduleCtaLine,
+        bottomCtaHtml: bottomTraduleBtn,
         adAfterOverview: adsenseSlot('after_timetable'),
         adBetweenDays: adsenseSlot('between_days'),
         checklistHtml: `${coupangPrep.checklistHtml ?? ''}${placeAff.hotelHtml}${travelpayoutsHtml ?? ''}`,
@@ -1099,7 +1105,7 @@ async function monetizeBlogDraft(content) {
   // D-137: 예전 CTA(course-open appUrl)는 로그인 독자의 계획 덮어쓰기 위험으로 중단 상태였다. 이제 공개 코스 페이지(/course/{지역}/{일수})로만 연결하며
   // 글 중간(코스 한눈에 보기 아래)과 글 끝 두 곳에 같은 한 줄 CTA를 둔다. 링크가 200이 아니면 둘 다 생략된다.
   const midBodyCta = '';
-  const ctaBox = traduleCtaLine;
+  const ctaBox = blog_draft.grounded ? '' : bottomTraduleBtn; // 근거 템플릿은 마무리 위에 이미 있음
 
   // hero 배너 (제목 + 메타설명)
   const heroHtml =
@@ -1119,6 +1125,7 @@ async function monetizeBlogDraft(content) {
 
   const innerHtml = [
     leadHtml,
+    topTraduleBtn,                                // D-176: 첫 문단 바로 아래 트레쥴 버튼
     // 쿠팡 파트너스 대가성 문구는 반드시 콘텐츠 최상단(제목 근처)에 있어야 한다.
     // 예전엔 맨 아래(hasAffiliate ? PARTNERS_DISCLOSURE)에만 있어서 본문 73% 지점에
     // 위치하는 사례가 실측됐음 — 공정위 지침상 "고지 미흡"으로 판정될 수 있는 위치.
@@ -1166,6 +1173,8 @@ async function monetizeBlogDraft(content) {
       monetized_html: html,
       // D-171 ⑭: 최종 HTML에 제휴 링크(rel=sponsored)가 하나라도 있으면 true — Klook 등 장소 제휴 링크가 있는데 false이던 문제
       has_affiliate:  hasAffiliate || /rel="nofollow sponsored/.test(html),
+      tradule_url:    traduleCourseUrl, // D-176: 발행 기록(logs/tradule_links.csv)용
+      tradule_region: tlink?.course?.region ?? (tlink ? 'all' : null),
     },
   };
 }

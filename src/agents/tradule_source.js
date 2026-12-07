@@ -27,6 +27,7 @@ import { writeJSON } from '../utils/fileIO.js';
 import { REGION_PROFILES } from '../data/regionProfiles.js';
 import { searchRegionSpots } from '../utils/factSearch.js';
 import { traduleHeaders } from '../utils/traduleHttp.js';
+import { courseForKeyword } from '../utils/traduleCourses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -508,7 +509,25 @@ export async function attachTripData(keywordData) {
   let themeSkipped = false;
 
   for (const item of contents) {
-    const region = extractRegion(item.keyword ?? '');
+    // D-176: 트레쥴 코스 표(config/tradule_courses.json)에 있는 지역·일수로만 course-brief를 부른다.
+    // 표 밖 지역·광역 키워드는 API를 부르지 않고(트레쥴 즉석 생성·구글 무료 한도 소진 방지) trip_data 없이 통과 — 링크는 /course/all.
+    const tableCourse = courseForKeyword(item.keyword ?? '');
+    if (item.category === 'travel' || tableCourse) {
+      if (!tableCourse) {
+        logger.info(`[tradule_source] "${item.keyword}" → 트레쥴 코스 표 밖 — course-brief 호출 안 함, 링크는 /course/all`);
+        updated.push({ ...item, tradule_link_all: true });
+        continue;
+      }
+      const kwDays = /\d+\s*박\s*\d+\s*일|당일|하루/.test(item.keyword ?? '') ? extractDays(item.keyword ?? '') : tableCourse.days;
+      if (kwDays !== tableCourse.days) {
+        const msg = `트레쥴 코스 일수와 다름 — ${tableCourse.region}은(는) ${tableCourse.label} 코스만 있음(표에 없는 일수는 호출하지 않음)`;
+        logger.warn(`[tradule_source] "${item.keyword}" → ${msg} → 스킵`);
+        updated.push({ ...item, skip_reason: msg });
+        continue;
+      }
+    }
+    if (!tableCourse) { updated.push(item); continue; } // 표 밖(여행 아닌 키워드 포함)은 어떤 경우에도 트레쥴 API를 부르지 않는다
+    const region = tableCourse.region;
     if (region && UNVERIFIABLE_TOPIC_PATTERN.test(item.keyword ?? '')) {
       const msg = '주제(축제·단풍·벚꽃·야경 등)는 코스 데이터로 확인할 수 없음 — 현재 미지원(도시+일수 형태로: 예) 통영 1박 2일)';
       logger.warn(`[tradule_source] "${item.keyword}" → ${msg} → LLM 호출 없이 스킵`);
@@ -622,7 +641,7 @@ export async function attachTripData(keywordData) {
       continue;
     }
 
-    const startDays = resolveDays(region, item.keyword ?? '');
+    const startDays = tableCourse ? tableCourse.days : resolveDays(region, item.keyword ?? ''); // D-176: 표의 일수 고정
     // D-107: 요청 일수가 지역 상한(도시형 5일·휴양형 7일)을 넘으면 조용히 줄여 발행하지 않고
     // 상한을 알리며 스킵한다(예: "시드니 5박6일" → 4박5일로 바뀌어 나가던 문제).
     const requestedDays = extractDays(item.keyword ?? '');
@@ -684,9 +703,9 @@ export async function attachTripData(keywordData) {
     let themeSkipReason = null;
     let transientReason = null;
     let sparseAtRequested = null; // 사용자가 요청한 일수 자체가 희소 코스인 경우의 일자별 스팟 수
-    const minDayToTry = isResortStyleRegion ? startDays : 1;
+    const minDayToTry = (tableCourse || isResortStyleRegion) ? startDays : 1; // D-176: 표 코스는 일수를 줄여 재호출하지 않는다(글당 1회)
     for (let d = startDays; d >= minDayToTry; d -= 1) {
-      const attempt = await fetchCourseBriefWithRetry(region, d);
+      const attempt = tableCourse ? await fetchCourseBrief(region, d) : await fetchCourseBriefWithRetry(region, d); // D-176: 표 코스는 재시도 없이 1회
       if (!attempt && lastCourseBriefTransient) { transientReason = lastCourseBriefTransient; break; }
       const rawCount = Array.isArray(attempt?.spots) ? attempt.spots.length : 0;
       const sanitized = Array.isArray(attempt?.spots) ? normalizeLegSources(sanitizeSpots(attempt.spots), attempt.distanceSource) : [];

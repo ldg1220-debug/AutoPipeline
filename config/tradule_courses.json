@@ -1,0 +1,28 @@
+{
+  "_comment": "D-176: 블로그에서 링크하고 course-brief를 호출해도 되는 트레쥴 코스 목록. 이 표만 고치면 된다. 표 밖 지역은 /course/all 로만 링크하고 API를 부르지 않는다.",
+  "base": "https://www.tradule.co.kr",
+  "allCoursesPath": "/course/all",
+  "courses": [
+    { "region": "도쿄", "scope": "overseas", "label": "2박3일" },
+    { "region": "오사카", "scope": "overseas", "label": "2박3일" },
+    { "region": "후쿠오카", "scope": "overseas", "label": "2박3일" },
+    { "region": "타이베이", "scope": "overseas", "label": "2박3일" },
+    { "region": "홍콩", "scope": "overseas", "label": "2박3일" },
+    { "region": "다낭", "scope": "overseas", "label": "3박4일" },
+    { "region": "방콕", "scope": "overseas", "label": "3박4일" },
+    { "region": "세부", "scope": "overseas", "label": "3박4일" },
+    { "region": "하노이", "scope": "overseas", "label": "3박4일" },
+    { "region": "제주", "scope": "domestic", "label": "2박3일" },
+    { "region": "경주", "scope": "domestic", "label": "2박3일" },
+    { "region": "부산", "scope": "domestic", "label": "1박2일" }
+  ],
+  "aliases": {
+    "타이페이": "타이베이", "대만 타이베이": "타이베이",
+    "동경": "도쿄",
+    "해운대": "부산", "광안리": "부산", "서면": "부산",
+    "불국사": "경주", "황리단길": "경주",
+    "제주도": "제주", "서귀포": "제주",
+    "후쿠오까": "후쿠오카", "호이안": "다낭"
+  },
+  "broadKeywords": ["일본", "동남아", "큐슈", "규슈", "강원도", "경상도", "전라도", "충청도", "베트남", "태국", "대만", "필리핀", "중국", "유럽"]
+}

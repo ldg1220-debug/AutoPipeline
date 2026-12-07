@@ -11,6 +11,7 @@ import { loadLatestVolumeReport } from '../utils/courseTitle.js';
 import { REGION_TREE, extractRegion, regionStyle } from './tradule_source.js';
 import { REGION_PROFILES, isValidCombo } from '../data/regionProfiles.js';
 import db from '../db/db.js';
+import { loadCourseTable } from '../utils/traduleCourses.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -122,7 +123,36 @@ function generateSeedsFromVolumeReport(count) {
   return seeds.slice(0, count);
 }
 
+/**
+ * D-176(요청서 1-5): 트레쥴 코스 표 12개 지역 시드 — 표의 일수 그대로("{지역} {N박M일}", "… 코스"),
+ * 12~2월에는 겨울·연말·설 연휴 시드("{지역} 겨울 여행 코스", "{지역} N월 여행")를 앞에 둔다.
+ */
+export function generateCourseTableSeeds(count) {
+  const { courses } = loadCourseTable();
+  const month = new Date().getMonth() + 1;
+  const winter = month === 12 || month <= 2;
+  const offset = dayOfYear() % Math.max(courses.length, 1);
+  const rotated = [...courses.slice(offset), ...courses.slice(0, offset)];
+  const recentRD = getRecentRegionDays(30);
+  const seeds = [];
+  for (const c of rotated) {
+    if (winter) seeds.push(`${c.region} 겨울 여행 코스`, `${c.region} ${month}월 여행`);
+    if (!recentRD.has(`${c.region}|${c.label}`)) seeds.push(`${c.region} ${c.label}`, `${c.region} ${c.label} 코스`);
+  }
+  return [...new Set(seeds)].slice(0, count);
+}
+
 export function generateTravelSeeds(count = 30) {
+  // D-176: 시드의 절반 이상은 트레쥴 코스 표 12개 지역으로 채운다(나머지 절반은 기존 검색량 리포트·패턴 시드).
+  const tableSeeds = generateCourseTableSeeds(Math.ceil(count / 2));
+  const rest = generateTravelSeedsBase(count - tableSeeds.length);
+  const merged = [...new Set([...tableSeeds, ...rest])].slice(0, count);
+  logger.info(`[keyword_miner] 트레쥴 코스 표 시드 ${tableSeeds.length}개 + 기타 ${merged.length - tableSeeds.length}개`);
+  return merged;
+}
+
+function generateTravelSeedsBase(count = 30) {
+  if (count <= 0) return [];
   const fromReport = generateSeedsFromVolumeReport(count);
   if (fromReport) return fromReport;
   const usedRegions = getRecentlyUsedRegions();

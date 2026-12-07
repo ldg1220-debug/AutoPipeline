@@ -754,7 +754,24 @@ async function publishPost(page, content, blogName, context) {
 
   logger.info(`[blog_publisher] Final URL: ${publishedUrl}`);
   if (!publishedUrl || publishedUrl.includes('/manage/')) return null;
+  await appendTraduleLinkLog(publishedUrl, content).catch((err) => logger.warn(`[blog_publisher] 트레쥴 링크 기록 실패: ${err.message}`));
   return publishedUrl;
+}
+
+/**
+ * D-176(요청서 1-7): 발행할 때마다 logs/tradule_links.csv 에 한 줄 — 발행일 · 글 URL · 지역 · 넣은 트레쥴 주소 · utm_campaign.
+ * 트레쥴 집계(blogLandingByCourseToday)와 맞춰 보기 위한 것. utm_campaign 은 발행 전 슬러그라 글 URL과 함께 남긴다.
+ */
+async function appendTraduleLinkLog(publishedUrl, content) {
+  const url = content.blog_draft?.tradule_url;
+  if (!url) return;
+  const file = path.resolve(__dirname, '../../logs/tradule_links.csv');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const header = await fs.access(file).then(() => '', () => '\uFEFF발행일,글 URL,지역,트레쥴 주소,utm_campaign\n');
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const campaign = new URL(url).searchParams.get('utm_campaign') ?? '';
+  const line = [new Date().toISOString().slice(0, 10), publishedUrl, content.blog_draft?.tradule_region ?? '', url, campaign].map(q).join(',');
+  await fs.appendFile(file, `${header}${line}\n`, 'utf8');
 }
 
 // ── 기존 포스트 수정 (재작성) ──────────────────────────────────────────────
