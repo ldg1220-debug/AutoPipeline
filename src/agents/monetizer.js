@@ -677,33 +677,11 @@ const SECTION_LABELS = ['① 핵심 정보', '② 자세히 보기', '③ 심층
 const DAY_HEADING_PATTERN = /(\d+)\s*일차/;
 
 // ── D-137(AUTOPI4): 트레쥴 코스 페이지 CTA + 장소 단위 제휴 ─────────────────────────────
-// 트레쥴 CTA는 공개 코스 페이지(/course/{지역}/{일수})로만 연결한다(planner·course-open 금지 — 로그인 독자의 계획 덮어쓰기 위험).
-// 발행 직전 링크가 200이 아니면 CTA를 넣지 않는다(트레쥴 코스 페이지 404 회귀 동안 자동으로 빠짐).
-// D-157(AUTOPI2): 트레쥴은 숫자 주소(/course/하노이/3)를 정본 라벨 주소(/course/하노이/2박3일)로 영구 리다이렉트한다 — 처음부터 라벨 주소로 링크한다.
-const TRADULE_DAY_LABELS = { 1: '당일치기', 2: '1박2일', 3: '2박3일', 4: '3박4일', 5: '4박5일', 6: '5박6일', 7: '5박7일' };
-export function traduleDayLabel(days) { return TRADULE_DAY_LABELS[days] ?? String(days); }
-
-async function buildTraduleCoursePageUrl(tripData, slug) {
-  if (!tripData?.region || !tripData?.days) return null;
-  let origin = 'https://www.tradule.co.kr';
-  try { if (tripData.appUrl) origin = new URL(tripData.appUrl).origin; } catch { /* 기본값 */ }
-  const base = `${origin}/course/${encodeURIComponent(tripData.region)}/${encodeURIComponent(traduleDayLabel(tripData.days))}`;
-  const url = `${base}?utm_source=maeilg&utm_medium=blog&utm_campaign=${encodeURIComponent(slug || tripData.region)}`;
-  for (const method of ['HEAD', 'GET']) {
-    try {
-      const res = await fetch(base, { method, headers: traduleHeaders(), redirect: 'manual', // 라벨 주소는 리다이렉트 없이 200이어야 정상
-         signal: AbortSignal.timeout(8000) });
-      if (res.status === 200) return url;
-      if (method === 'HEAD' && (res.status === 405 || res.status === 501)) continue;
-      logger.warn(`[monetizer] 트레쥴 코스 페이지 ${res.status} → CTA 생략: ${base}`);
-      return null;
-    } catch (err) {
-      if (method === 'GET') { logger.warn(`[monetizer] 트레쥴 코스 페이지 확인 실패 → CTA 생략: ${err.message}`); return null; }
-    }
-  }
-  return null;
-}
-
+// 트레쥴 CTA는 공개 코스 페이지(/course/{지역}/{라벨})로만 연결한다(planner·course-open 금지 — 로그인 독자의 계획 덮어쓰기 위험).
+// D-157(AUTOPI2)은 "숫자 주소(/course/하노이/3)는 라벨 주소로 308 리다이렉트된다"고 적었지만, 2026-12-14 실측에서는
+// 숫자 주소가 200 + "코스를 찾을 수 없어요" + noindex 로 바뀌었다. 그래서 숫자 주소를 만들 수 있던
+// buildTraduleCoursePageUrl(일수→라벨 표의 "일수 그대로" 폴백)을 지웠고, 링크는 코스 표(config/tradule_courses.json)의
+// 지역·라벨로만 만든다(D-177). 발행 직전 HTML 은 rewriteUnindexedCourseLinks()로 한 번 더 검사한다.
 function buildPlaceAffiliateLinks(tripData, slug) {
   const out = { byDay: new Map(), hotelHtml: '', count: 0 };
   if (!tripData?.spots?.length || APPROVED_AFFILIATE_BRANDS.length === 0) return out;
@@ -1158,11 +1136,19 @@ async function monetizeBlogDraft(content) {
     blog_draft.grounded ? '' : adsenseSlot('post_end'),
   ].filter(Boolean).join('\n\n');
 
-  const html = [
+  const assembledHtml = [
     buildBlogStyles(content.category),
     jsonLdScript,
     `<div class="mae-wrap">\n${innerHtml}\n</div>`,
   ].filter(Boolean).join('\n\n');
+
+  // D-177: 발행 직전 본문에 남은 트레쥴 코스 주소를 코스 표 기준으로 검사한다. 표 밖 조합(숫자 일수·색인 안 된 라벨)은
+  // 200 이지만 "코스를 찾을 수 없어요"/"코스를 준비하고 있어요" + noindex 로 답하는 빈 페이지라 /course/all 로 바꾼다.
+  const { html, rewrites: traduleLinkRewrites } = rewriteUnindexedCourseLinks(assembledHtml);
+  if (tradulleLinkRewrites.length) {
+    logger.warn(`[monetizer] 트레쥴 코스 표에 없는 주소 ${tradulleLinkRewrites.length}개 → /course/all 로 바꿈 ` +
+      `(${tradulleLinkRewrites.map((r) => `${r.kind}:${r.path}`).join(', ')})`);
+  }
 
   logger.info(`[monetizer] Monetized: ${keyword} (images: ${bodyImages.length}, affiliate links: ${Object.keys(affiliateMap).length + placeAff.count + coupangPrep.count})`);
 

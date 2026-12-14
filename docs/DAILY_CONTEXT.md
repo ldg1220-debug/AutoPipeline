@@ -5,7 +5,24 @@
 
 ---
 
-## 📅 2026-09-03 (오늘)
+## 📅 2026-12-14
+
+### 현재 브랜치
+`fix/tradule-course-links`
+
+### 한 일 — 트레쥴 코스 링크 깨짐 수정 (D-177)
+- 실측: 숫자 주소 `/course/하노이/3` → 200 + "코스를 찾을 수 없어요" + noindex (D-157의 308 리다이렉트는 사라짐).
+  표 밖 라벨 `/course/청주/1박2일` → 200 + "코스를 준비하고 있어요" + noindex. **200이라 기존 확인으로는 안 걸러졌다.**
+- 코드: `buildTraduleCoursePageUrl`/`traduleDayLabel`(숫자 폴백) 삭제, 발행 직전 `rewriteUnindexedCourseLinks()`로
+  표 밖 코스 주소를 `/course/all`로 교체. `scripts/audit-tradule-links.js`(읽기 전용 감사) 추가.
+- 감사 결과: maeilg.com 최근 40편 중 **10편**에 깨진 코스 링크 10종(숫자 5·표 밖 라벨 5). 글 편집은 PC에서 백필 필요.
+
+### 다음 할 일
+- [ ] 발행 글 10편 링크 교체 — PC에서 `node scripts/backfill-tradule-links.js --apply --fix-nontable`(백업·하루 10건)
+- [ ] 교체 후 `node scripts/audit-tradule-links.js --live` 로 0건 확인
+- [ ] D-176의 "표 12개 소진" 문제(남은 7개)는 별건 — 표 확장 필요
+
+## 📅 2026-09-03 (기록)
 
 ### 현재 브랜치
 `claude/eager-dijkstra-uU2Q3`
