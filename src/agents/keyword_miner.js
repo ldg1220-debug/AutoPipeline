@@ -124,7 +124,7 @@ function generateSeedsFromVolumeReport(count) {
 }
 
 /**
- * D-176(요청서 1-5): 트레쥴 코스 표 12개 지역 시드 — 표의 일수 그대로("{지역} {N박M일}", "… 코스"),
+ * D-176(요청서 1-5): 트레쥴 코스 표 지역 시드 — 표의 일수 그대로("{지역} {N박M일}", "… 코스"),
  * 12~2월에는 겨울·연말·설 연휴 시드("{지역} 겨울 여행 코스", "{지역} N월 여행")를 앞에 둔다.
  */
 export function generateCourseTableSeeds(count) {
@@ -143,7 +143,7 @@ export function generateCourseTableSeeds(count) {
 }
 
 export function generateTravelSeeds(count = 30) {
-  // D-176: 시드의 절반 이상은 트레쥴 코스 표 12개 지역으로 채운다(나머지 절반은 기존 검색량 리포트·패턴 시드).
+  // D-176: 시드의 절반 이상은 트레쥴 코스 표 지역으로 채운다(나머지 절반은 기존 검색량 리포트·패턴 시드).
   const tableSeeds = generateCourseTableSeeds(Math.ceil(count / 2));
   const rest = generateTravelSeedsBase(count - tableSeeds.length);
   const merged = [...new Set([...tableSeeds, ...rest])].slice(0, count);

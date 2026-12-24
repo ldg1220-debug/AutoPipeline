@@ -770,7 +770,7 @@ async function main() {
   const pinned = rawKeywords.slice(0, pinnedCount);
   const rest   = rawKeywords.slice(pinnedCount);
   rest.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  // D-176(요청서 1-5): 자동 모드에서는 트레쥴 코스 표 12개 지역 키워드를 앞에 둔다(같은 그룹 안에서는 점수 순 유지) — 발행 글 절반 이상이 표 지역이 되도록
+  // D-176(요청서 1-5): 자동 모드에서는 트레쥴 코스 표 지역 키워드를 앞에 둔다(같은 그룹 안에서는 점수 순 유지) — 발행 글 절반 이상이 표 지역이 되도록
   if (!forceKeyword) {
     const inTable = (k) => Boolean(courseForKeyword(k.keyword ?? k));
     rest.splice(0, rest.length, ...rest.filter(inTable), ...rest.filter((k) => !inTable(k)));

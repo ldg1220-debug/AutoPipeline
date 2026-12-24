@@ -2,7 +2,7 @@
 /**
  * backfill-tradule-links.js — 이미 발행한 글에 트레쥴 코스 버튼을 소급 적용한다 (D-176, 요청서 1-6).
  *
- * 대상: 발행 글 중 키워드가 트레쥴 코스 표(config/tradule_courses.json) 12개 지역인 글.
+ * 대상: 발행 글 중 키워드가 트레쥴 코스 표(config/tradule_courses.json) 지역인 글.
  *   --fix-nontable 을 붙이면 표 밖 지역 글의 기존 트레쥴 링크(즉석 생성을 부르는 /course/{지역}/{일수}·course-open)를
  *   /course/all 로 바꾼다(버튼 추가 없음).
  * 바꾸는 것:

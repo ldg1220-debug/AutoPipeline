@@ -2403,6 +2403,13 @@
 - **버린 대안**: 글 번호를 발행 전에 추측해 utm_campaign에 넣기 — 티스토리 번호는 임시저장에도 증가해 틀릴 수 있음.
 - **관련 파일**: `config/tradule_courses.json`, `src/utils/traduleCourses.js`, `src/agents/tradule_source.js`, `src/agents/monetizer.js`, `src/agents/blog_publisher.js`, `src/agents/keyword_miner.js`, `src/utils/groundedCourse.js`, `scripts/run-blog-pipeline.js`, `scripts/backfill-tradule-links.js`
 
+### D-178: 트레쥴 코스 표에 삿포로 3박4일 추가 (12 → 13개, 2026-12-25)
+- **결정**: `config/tradule_courses.json`에 삿포로(3박4일)를 넣는다. 삿포로 글도 코스 모음(/course/all)이 아니라 삿포로 코스로 연결된다.
+- **근거**: 트레쥴 색인 코스가 13개로 늘었는데 표에는 삿포로만 없었다. 운영 `/course/삿포로/3박4일`은 정상 코스이고 사이트맵에도 있다(2026-12-25 실측). 겨울 여행지라 지금 효과가 크다.
+- **함께 달라지는 것**: 표 지역이 되면 D-176 규칙이 그대로 적용된다. 키워드 후보에 삿포로가 앞에 오고, "삿포로 2박3일"처럼 일수가 다른 키워드는 스킵한다.
+- **버린 대안**: 홋카이도·오타루·비에이를 별칭으로 넣기 — 삿포로 시내 코스와 내용이 달라 넣지 않는다.
+- **관련 파일**: `config/tradule_courses.json`, `test/traduleCourseLinks.test.js`
+
 ### D-177: 트레쥴 코스 링크 — 숫자 일수·표 밖 라벨 링크를 만들지도, 남기지도 않는다 (2026-12-14)
 - **배경(실측 2026-12-14)**: 트레쥴은 숫자 주소(`/course/하노이/3`)에 **200 + "코스를 찾을 수 없어요" + `noindex, follow`** 로 답한다. D-157이 적어 둔 "숫자 주소 → 라벨 주소 308 리다이렉트"는 더 이상 동작하지 않는다. 표 밖 라벨(`/course/청주/1박2일`·`/course/나고야/3박4일`)도 200 + "코스를 준비하고 있어요" + noindex. 상태코드가 200이라 기존 "200이면 CTA" 확인으로는 걸러지지 않는다.
 - **원인**: (1) `monetizer.js`의 `buildTraduleCoursePageUrl`이 일수→라벨 표에 없는 일수를 `String(days)`로 폴백해 숫자 주소를 만들었다(지금은 호출부 없음 — D-176 이후) (2) D-176 이전에 발행한 글에는 그 숫자 주소와 표 밖 지역 라벨 주소가 그대로 남아 있다(maeilg.com 40편 중 10편, 깨진 주소 10종).
