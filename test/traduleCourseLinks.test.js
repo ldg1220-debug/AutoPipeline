@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  traduleLink, coursePath, findUnindexedCourseLinks, rewriteUnindexedCourseLinks,
+  loadCourseTable, traduleLink, coursePath, findUnindexedCourseLinks, rewriteUnindexedCourseLinks,
 } from '../src/utils/traduleCourses.js';
 
 const enc = encodeURIComponent;
@@ -27,8 +27,9 @@ test('표에 없는 지역: /course/all 로 링크한다', () => {
   }
 });
 
-test('표 12개 조합은 모두 라벨 코스 주소가 되고, 그 주소는 검사에서 걸리지 않는다', () => {
-  const regions = ['도쿄', '오사카', '후쿠오카', '타이베이', '홍콩', '다낭', '방콕', '세부', '하노이', '제주', '경주', '부산'];
+test('표 13개 조합은 모두 라벨 코스 주소가 되고, 그 주소는 검사에서 걸리지 않는다', () => {
+  const regions = ['도쿄', '오사카', '후쿠오카', '삿포로', '타이베이', '홍콩', '다낭', '방콕', '세부', '하노이', '제주', '경주', '부산'];
+  assert.deepEqual(new Set(loadCourseTable().courses.map((c) => c.region)), new Set(regions));
   for (const region of regions) {
     const link = traduleLink(region, 'slug');
     assert.equal(link.isAll, false, region);

@@ -6,6 +6,7 @@
     { "region": "도쿄", "scope": "overseas", "label": "2박3일" },
     { "region": "오사카", "scope": "overseas", "label": "2박3일" },
     { "region": "후쿠오카", "scope": "overseas", "label": "2박3일" },
+    { "region": "삿포로", "scope": "overseas", "label": "3박4일" },
     { "region": "타이베이", "scope": "overseas", "label": "2박3일" },
     { "region": "홍콩", "scope": "overseas", "label": "2박3일" },
     { "region": "다낭", "scope": "overseas", "label": "3박4일" },
